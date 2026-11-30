@@ -1,0 +1,13 @@
+# Mutations for mutate.py (see GridLimit.mutations for the format).
+
+## the fixed layer forgets the return value again
+- def middleFixed (s : Step) : Out := let (r, o) := inner s; if r ≠ 0 then { o with info := r } else o
++ def middleFixed (s : Step) : Out := (inner s).2
+
+## the code layer already propagates (the bug is gone)
+- def middleCode (s : Step) : Out := (inner s).2
++ def middleCode (s : Step) : Out := let (r, o) := inner s; if r ≠ 0 then { o with info := r } else o
+
+## the failing step still produces valid data
+-   | .allocFail => (-112, ⟨0, false⟩)
++   | .allocFail => (-112, ⟨0, true⟩)

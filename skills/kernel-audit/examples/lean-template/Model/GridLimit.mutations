@@ -1,0 +1,14 @@
+# Mutations for mutate.py.  Each block replaces the "- " lines (which must occur exactly once in GridLimit.lean)
+# with the "+ " lines.  A good model fails (some theorem or #guard breaks) on every plausible change of the code.
+
+## the fix: size the last block S when m is a multiple of S
+- def covered (S m : Nat) : Nat := ((m + S - 1) / S - 1) * S + m % S
++ def covered (S m : Nat) : Nat := ((m + S - 1) / S - 1) * S + (if m % S = 0 ∧ 0 < m then S else m % S)
+
+## floor instead of ceil in the unsplit grid
+- def gridY (n : Nat) : Nat := (n + 31) / 32
++ def gridY (n : Nat) : Nat := n / 32
+
+## BLK_X = 32 instead of 64
+- def blkX : Nat := 64
++ def blkX : Nat := 32

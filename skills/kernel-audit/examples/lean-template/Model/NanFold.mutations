@@ -1,0 +1,13 @@
+# Mutations for mutate.py (see GridLimit.mutations for the format).
+
+## comparison that is true for NaN
+- def gt : V → V → Bool | .fin a, .fin b => decide (a > b) | _, _ => false
++ def gt : V → V → Bool | .fin a, .fin b => decide (a > b) | _, _ => true
+
+## the fix forgets the running value
+- def nmax (s v : V) : V := if s.isNaN || v.isNaN then .nan else smax s v
++ def nmax (s v : V) : V := if v.isNaN then .nan else smax s v
+
+## the code's test already written safely
+- def acceptCode (r tol : V) : Bool := !(gt r tol)
++ def acceptCode (r tol : V) : Bool := gt tol r

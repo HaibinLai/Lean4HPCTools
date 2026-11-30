@@ -1,0 +1,13 @@
+# Mutations for mutate.py (see GridLimit.mutations for the format).
+
+## strict bound: K · 4^s < 2^24
+- def IsMaxS (K s : Nat) : Prop := K * 4 ^ s ≤ 2 ^ 24 ∧ 2 ^ 24 < K * 4 ^ (s + 1)
++ def IsMaxS (K s : Nat) : Prop := K * 4 ^ s < 2 ^ 24 ∧ 2 ^ 24 ≤ K * 4 ^ (s + 1)
+
+## an extra term in the accumulation
+-   | (a, b) :: t => a * b + dot t
++   | (a, b) :: t => a * b + a + dot t
+
+## slices one bit wider than assumed
+- def Fits (s : Nat) (l : List (Int × Int)) : Prop := ∀ p ∈ l, p.1.natAbs ≤ 2 ^ s ∧ p.2.natAbs ≤ 2 ^ s
++ def Fits (s : Nat) (l : List (Int × Int)) : Prop := ∀ p ∈ l, p.1.natAbs ≤ 2 ^ (s + 1) ∧ p.2.natAbs ≤ 2 ^ s

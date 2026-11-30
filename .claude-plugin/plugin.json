@@ -1,0 +1,12 @@
+{
+  "name": "lean4hpc-tools",
+  "version": "0.1.0",
+  "description": "Audit GPU numerical kernels with core Lean 4 defect models and GPU differential probes; prove low-precision emulation contracts.",
+  "author": {
+    "name": "HaibinLai",
+    "url": "https://github.com/HaibinLai"
+  },
+  "homepage": "https://github.com/HaibinLai/Lean4HPCTools",
+  "repository": "https://github.com/HaibinLai/Lean4HPCTools",
+  "keywords": ["lean4", "hpc", "gpu", "cuda", "magma", "low-precision", "mixed-precision", "ozaki", "formal-verification", "skills"]
+}

@@ -1,0 +1,13 @@
+# Mutations for mutate.py (see GridLimit.mutations for the format).
+
+## the fix: pass alpha, not conj(alpha), to the second term
+- def syr2kCode (α t1 t2 : Cpx) : Cpx := Cpx.add (Cpx.mul α t1) (Cpx.mul α.conj t2)
++ def syr2kCode (α t1 t2 : Cpx) : Cpx := Cpx.add (Cpx.mul α t1) (Cpx.mul α t2)
+
+## conjugate the real part instead of the imaginary part
+- def Cpx.conj (a : Cpx) : Cpx := ⟨a.re, -a.im⟩
++ def Cpx.conj (a : Cpx) : Cpx := ⟨-a.re, a.im⟩
+
+## sign error in the complex product
+- def Cpx.mul (a b : Cpx) : Cpx := ⟨a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re⟩
++ def Cpx.mul (a b : Cpx) : Cpx := ⟨a.re * b.re + a.im * b.im, a.re * b.im + a.im * b.re⟩

@@ -1,0 +1,4 @@
+swap 50 1 1
+swap 50 -1 1
+swap 50 1 -2
+swap 1 -1 -1

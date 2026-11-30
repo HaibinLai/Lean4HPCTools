@@ -1,0 +1,16 @@
+{
+  "name": "lean4hpc-tools",
+  "owner": {
+    "name": "HaibinLai",
+    "url": "https://github.com/HaibinLai"
+  },
+  "description": "Lean 4 + GPU differential testing skills for numerical kernel libraries.",
+  "plugins": [
+    {
+      "name": "lean4hpc-tools",
+      "source": "./",
+      "version": "0.1.0",
+      "description": "Audit GPU numerical kernels with core Lean 4 defect models and GPU differential probes; prove low-precision emulation contracts."
+    }
+  ]
+}
