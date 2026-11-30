@@ -1,6 +1,7 @@
 # Defect mechanisms: a reading checklist
 
-Each mechanism recurred across the MAGMA 2.10.0 audit.  For each: what to look for, a grep that finds candidates,
+Sections 1–9 recurred across the MAGMA 2.10.0 audit; 10–17 were added from the Ginkgo 796a388 and PETSc 3.26.2
+audits (FM4HPC `operators/ginkgo/`, `operators/petsc/`).  For each: what to look for, a grep that finds candidates,
 how to model it, and an example finding (FM4HPC `operators/magma/FINDINGS.csv`).
 
 Measured distribution (305 counted findings): status handling 39%, wrong numerical result 30%, memory and sizes 22%,
@@ -56,6 +57,51 @@ code (drivers, format conversion, batched dispatch, status plumbing, complex con
 - Hand-offs between queues without events, rotating buffers reused too early, warp reductions without
   synchronisation, host buffers rewritten before an async copy finished.
 - Test with real multi-GPU when possible; one GPU emulating several can mask these.
+
+## 10. Stopping tests and their inputs (iterative solvers)
+- The test itself may be right while its input is wrong: unscaled `sqrt(dot(x, x))` overflows for |x| ≈ 1e154 and
+  underflows for 1e-170, so ‖b‖ = Inf gives a spurious divergence and ‖b‖ = 0 a fake convergence with x = 0 (Ginkgo
+  G002, PETSc P002); a norm taken before the last update (G033, `StaleNorm.lean`); `rnorm` passed as 0 on
+  iterations that skip the norm (P012); NaN compared with `<=` never stops (G001).
+- Prove the test for all doubles with ESBMC (PETSc `KSPConvergedDefault` is sound and NaN-safe), then audit what
+  feeds it.  grep: `ComputeNorm`, `rnorm =`, `converged(`, `check(`, `ttol`, `rtol *`.
+
+## 11. Solution update versus tested residual
+- The reported residual belongs to an iterate the solver does not return: right preconditioning without unwinding
+  (PETSc BCGSL returns x0 + y instead of x0 + B y, P013), the unwind applied to the initial guess too (CGS / TFQMR /
+  TCQMR / IBCGS, P016), a correction applied twice after the break (Chebyshev 4th kind, P018), a stopped column
+  still moved (Ginkgo IDR G008, GMRES multi-rhs G009), a stale saved guess added to a later solve (P017).
+- Probe: always print the *true* residual ‖b − Ax‖ next to the reported one.
+
+## 12. Exact convergence, breakdown and degenerate inputs
+- Lucky breakdown divides 0 by 0 (Ginkgo G012, IDR m_kk = 0; PETSc GMRES `tt < hapbnd` misses tt = 0, P021);
+  absolute thresholds that are not scale-invariant (SYMMLQ 1e-18 → x = 0 for b = 1e-10, P019; IDR 10·eps·nr, P027;
+  PCSVD 1e-12 in single precision, P028); dead checks (`abs(x) < 0.0`, P024).
+- Inputs: A = I, A = 2I, b = 0, an exact initial guess, A = 1e-16 I, b = 1e-10.
+
+## 13. Workspace used before it is written
+- A workspace vector created fresh and passed as the *output* of an operation that reads it: an iterative-solver
+  preconditioner uses its output as initial guess (Ginkgo G068); intermediate multigrid levels never zeroed when the
+  pre-smoother is null (G032).  Symptom: different results in different processes; see debugging.md.
+
+## 14. Host / device and type-layout assumptions
+- `std::complex<T>*` reinterpreted as `cuDoubleComplex*` (alignment 8 vs 16, G036); host code reading device memory
+  (G059); kernels that `break` at the first padding entry where the host code skips it (Ell, G050 / G066); 0-row
+  matrices dividing by the row count on the device only (G053); strategy data computed from all-zero row pointers
+  when the matrix is filled in place (G054).
+
+## 15. Conventions for zero scalars and duplicates
+- `beta = 0` must overwrite (NaN·0 = NaN otherwise); scalar 0 is often special-cased while a row of zeros is not
+  (Ginkgo G043, G022); duplicate triplets summed by one format and overwritten by another (G035).
+
+## 16. Option and state handling
+- Static counters left incremented by error exits (PETSc `level`, P001); objects installed twice freed and reused
+  (P010); NULL contexts dereferenced by setters (P011); range checks done after an int64 → size_t conversion (Ginkgo
+  G062); options parsed into a context that a later option replaces; settings sticky after the first setup (P007).
+
+## 17. Low-precision factors inside high-precision solvers
+- See the lowprec-proof skill: unscaled demotion of residuals (P031), a nonlinear low-precision preconditioner under a
+  non-flexible Krylov method (P032), float conversion helpers that flush subnormals or round twice (G039, G041).
 
 ## Also check
 - Negative increments indexed from the base pointer (reads before x, writes before y: M309).

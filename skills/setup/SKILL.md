@@ -19,5 +19,11 @@ description: "Prepare the tools for kernel-audit and lowprec-proof: elan with th
    - Windows: MSVC build tools and the CUDA toolkit; set `VCVARS`, `CUDA_ROOT`, `LIB_INC`, `LIB_LIBS` for
      `scripts/windows/build_probe.bat`, run cases with `scripts/windows/run_list.ps1`.
    Ask the owner before installing anything on a shared host, and use the scratch location they allow.
-5. Report the versions found, the environment variables the user must set, and anything still missing
+5. **Bounded model checker** (optional, for `esbmc_run.sh`): ESBMC releases at https://github.com/esbmc/esbmc/releases.
+   The Linux and Windows builds are self-contained (unzip into a user directory and set `ESBMC=`); the macOS build
+   links Homebrew's z3, LLVM and Boost.  Ask before downloading and running a binary on a shared machine.
+6. **Memory checking**: macOS ships Guard Malloc (`/usr/lib/libgmalloc.dylib`); Linux: valgrind or ASan builds.
+7. **Libraries with dependencies** (MPI, direct solvers): prefer building them inside the library's scratch tree
+   (e.g. PETSc `--download-mpich --download-superlu_dist`) to installing system packages; ask before system installs.
+8. Report the versions found, the environment variables the user must set, and anything still missing
    (`UNAVAILABLE` lines include the remedy).

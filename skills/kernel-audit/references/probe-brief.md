@@ -27,6 +27,15 @@ an independent reference.  Start from `<skill-dir>/examples/probe-template/probe
 10. **Fortran wrappers** can be tested from C by passing every argument by reference with the mangled symbol
     (`magmaf_zgels_`), mimicking what a Fortran 77 caller passes.
 
+11. **Start on the CPU path when the library has one** (Ginkgo's reference executor, PETSc without GPU), then run
+    the same case list on every backend and diff the rows: backend disagreements are findings of their own.
+12. **Print the true residual** ‖b − Ax‖ next to the solver's reported norm and status; "converged with a wrong x"
+    is the most common solver defect.
+13. **Set every option explicitly** (preconditioner, norm type, initial guess): defaults such as ILU(0) on a
+    tridiagonal matrix solve the system in one step and hide the defect.
+14. **Rule out the probe first** when a backend crashes or a result is odd: device pointers read on the host,
+    duplicate entries in generated matrices, default arguments evaluated in the probe ([debugging.md](debugging.md)).
+
 ## Shared machines
 
 Run `gpu_status.sh` before each batch; keep cases small (a few hundred MB, seconds each); do not fill device memory to

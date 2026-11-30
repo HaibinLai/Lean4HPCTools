@@ -1,0 +1,17 @@
+# Mutations for mutate.py (see GridLimit.mutations for the format).
+
+## the code's test already uses the updated norm
+- def stopCode (tol2 : Nat) (s : Step) : Bool := decide (s.before ≤ tol2)
++ def stopCode (tol2 : Nat) (s : Step) : Bool := decide (s.after ≤ tol2)
+
+## the fix still uses the stale norm
+- def stopFixed (tol2 : Nat) (s : Step) : Bool := decide (s.after ≤ tol2)
++ def stopFixed (tol2 : Nat) (s : Step) : Bool := decide (s.before ≤ tol2)
+
+## the factor 2 in 2κ|ρ| dropped
+- def growth (rho : Nat) : Nat := 14900 - 140 * rho
++ def growth (rho : Nat) : Nat := 14900 - 70 * rho
+
+## κ² dropped from the growth factor
+- def growth (rho : Nat) : Nat := 14900 - 140 * rho
++ def growth (rho : Nat) : Nat := 10000 - 140 * rho

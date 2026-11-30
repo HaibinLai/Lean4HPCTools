@@ -34,7 +34,8 @@ VOCAB = {
                 "build-option-or-backend", "multi-gpu"],
     "impact": ["silent-wrong-result", "crash-or-memory-corruption", "misleading-status", "rejected-valid-call",
                "cosmetic-message", "performance"],
-    "evidence": ["gpu-confirmed", "cpu-confirmed", "gpu-emulated", "reading-only", "not-reproduced", "withdrawn"],
+    "evidence": ["gpu-confirmed", "cpu-confirmed", "cpu-and-gpu-confirmed", "gpu-emulated", "reading-only",
+                 "not-reproduced", "withdrawn"],
 }
 # coarse groups used in summaries (status plumbing vs. wrong numbers vs. resources ...)
 GROUPS = {

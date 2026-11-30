@@ -34,6 +34,20 @@ small worked examples).
 7. **Header**: every model file ends its header with *PROVED* and *NOT PROVED / empirical* lists (see brief §4).
 8. Run `lean-check.sh` (PASS) and `mutate.py` (all DETECTED); record defects in FINDINGS.csv as in kernel-audit.
 
+## Mixed-precision iterative refinement: what to check (Ginkgo, PETSc)
+
+- **Demotion of the residual**: a correction residual cast to the low precision without scaling underflows to 0 for
+  small systems, the correction is 0 and the preconditioned norm 0 passes the test (PETSc P031: CONVERGED_ATOL with
+  true relative residual 2e-8).  Prove the flush and its effect; test with b scaled by 1e-37 against b scaled by 1.
+- **The low-precision factor is not a fixed linear operator** (it rounds its input): non-flexible Krylov methods
+  (GMRES, CG) on top of it accept their recursive residual while the true one stalls (P032: rtol 1e-12, true 1.2e-6;
+  FGMRES and Richardson reach 2e-13).  Model: a non-additive M breaks Σ yᵢ M vᵢ = M(Σ yᵢ vᵢ).
+- **The norm fed to the acceptance test**: stale (before the last update, `StaleNorm.lean`), unscaled (overflow fakes
+  convergence, Ginkgo G002), or NaN compared with `<=` (G001).  Prove the test itself with ESBMC, then the inputs.
+- **Conversion helpers** of half / bfloat16 types: check them exhaustively (all 2³² floats); Ginkgo's host
+  conversions flush every subnormal (G039) and round double → half twice (G041).
+- **Matrix demotion**: entries outside the low-precision range become Inf / 0 with no check (P030).
+
 ## Report
 
 For each claim: the statement in the kernel's terms, its preconditions, whether the code establishes each one, the

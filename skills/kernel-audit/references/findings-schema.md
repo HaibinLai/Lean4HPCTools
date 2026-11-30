@@ -29,7 +29,8 @@ one row; list them in `routines`.  Write with `findings.py` (csv module; fields 
 **impact**: `silent-wrong-result` (returns success with a wrong result) · `crash-or-memory-corruption` ·
 `misleading-status` · `rejected-valid-call` · `cosmetic-message` · `performance`
 
-**evidence**: `gpu-confirmed` · `cpu-confirmed` · `gpu-emulated` (multi-GPU behaviour emulated on one GPU) ·
+**evidence**: `gpu-confirmed` · `cpu-confirmed` · `cpu-and-gpu-confirmed` (reproduced on both a host and a device
+backend) · `gpu-emulated` (multi-GPU behaviour emulated on one GPU) ·
 `reading-only` · `not-reproduced` (predicted, the run did not show it; excluded from statistics) · `withdrawn`
 
 `findings.py stats` groups defect classes as: status handling (missing-check, status-lost-or-overwritten,

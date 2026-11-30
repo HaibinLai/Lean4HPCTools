@@ -9,8 +9,8 @@
     {
       "name": "lean4hpc-tools",
       "source": "./",
-      "version": "0.1.0",
-      "description": "Audit GPU numerical kernels with core Lean 4 defect models and GPU differential probes; prove low-precision emulation contracts."
+      "version": "0.2.0",
+      "description": "Audit GPU numerical kernels and sparse-solver libraries with core Lean 4 defect models, CPU/GPU differential probes and ESBMC bounded proofs of the source; prove low-precision emulation and mixed-precision IR contracts."
     }
   ]
 }

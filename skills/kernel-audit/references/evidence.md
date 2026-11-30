@@ -13,6 +13,11 @@ State the matching meaning where each kind first appears in a report.
 | Patch verified | The same cases pass when a fixed copy of the source is linked ahead of the library. |
 | gpu-emulated | Multi-GPU behaviour reproduced with one GPU standing in for several; real multi-GPU timing can differ. |
 | cpu-confirmed | Reproduced on the host-side code path without a GPU. |
+| cpu-and-gpu-confirmed | Reproduced on a host backend and a device backend of the same library. |
+| Repaired-logic theorem | The fixed logic meets its specification for every input (see verification-ladder.md). |
+| Conformance | The Lean model definitions, executed, agree with the compiled library on every generated input. |
+| Exhaustive | The compiled function was compared with a specification on its entire finite input domain. |
+| Bounded proof (ESBMC) | The library's own lines, copied verbatim, satisfy the property for all values within the unwinding bound; the stand-in types are trusted. |
 | reading-only | Established by reading the code; not run (e.g. needs an allocation failure on a shared GPU). |
 | not-reproduced | Predicted by reading, but the run did not show it; excluded from statistics. |
 | UNAVAILABLE | A tool could not run; nothing was checked. |

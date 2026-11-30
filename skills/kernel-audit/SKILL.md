@@ -1,13 +1,14 @@
 ---
 name: kernel-audit
-description: "Audit a GPU numerical library (BLAS/LAPACK-style dense, batched, sparse, mixed-precision kernels) for defects: read the code, model each candidate defect in core Lean 4 (a general theorem plus a concrete instance), confirm it with a GPU differential probe, and record it in a FINDINGS.csv register. Use for kernel bug hunting, MAGMA/cuSOLVER/cuBLAS-style library audits, Lean models of launch configuration, status propagation, workspace sizes, complex conventions, or low-precision kernels."
+description: "Audit a numerical library (GPU BLAS/LAPACK-style dense, batched, sparse and mixed-precision kernels, or sparse solver libraries such as Ginkgo and PETSc on CPU and GPU) for defects: read the code, model each candidate defect in core Lean 4 (a general theorem plus a concrete instance), confirm it with a GPU differential probe, and record it in a FINDINGS.csv register. Use for kernel bug hunting, MAGMA/cuSOLVER/cuBLAS-style library audits, Lean models of launch configuration, status propagation, workspace sizes, complex conventions, stopping criteria, or low-precision kernels; bounded model checking of the source with ESBMC."
 ---
 
 # Kernel audit: Lean models + GPU differential tests
 
 Find defects in a numerical GPU library and leave evidence a maintainer can check: a source citation, a Lean theorem
 that states the defect for every size, and a GPU run that reproduces it.  The method was developed on MAGMA 2.10.0
-(319 findings, public in FM4HPC `operators/magma/FINDINGS.csv`); every example below comes from that audit.
+(319 findings, public in FM4HPC `operators/magma/FINDINGS.csv`) and extended on Ginkgo 796a388 (69 findings,
+`operators/ginkgo/`) and PETSc 3.26.2 (33 findings, `operators/petsc/`).
 
 The skill directory is `<skill-dir>`.  Scripts are in `<skill-dir>/scripts/`, templates in `<skill-dir>/examples/`.
 All scripts print `PASS`/`FAIL`/`READY`/`UNAVAILABLE` lines and exit 0 / 1 / 2 (usage) / 3 (tool missing); treat
@@ -32,7 +33,8 @@ All scripts print `PASS`/`FAIL`/`READY`/`UNAVAILABLE` lines and exit 0 / 1 / 2 (
 - Work in rounds of one code family (e.g. "batched BLAS", "two-stage eigensolver back transformation", "Fortran
   wrappers").  Read whole files: the defect is often in a caller or a sibling copy.
 - Use [mechanisms.md](references/mechanisms.md) as the reading checklist; each mechanism lists what to grep for.
-- To read many files, delegate: one agent per family, each told the files, the checklist, the register to
+- To read many files, delegate: one agent per family (for a solver library: stopping-test framework, solver
+  implementations, preconditioners and factorizations, formats and conversions, mixed precision), each told the files, the checklist, the register to
   deduplicate against, and to report `file:line`, the public routine, the mechanism with quoted code, a concrete
   triggering input with expected vs actual, single-GPU testability and confidence.  Agents report; they do not edit.
 
@@ -71,6 +73,20 @@ workspace, one case per process, `cudaGetLastError` after the sync, and a patch 
 - Fix the probe, not the verdict: when a row looks wrong, check the probe's reference and arguments first
   (a NaN that the error metric ignores, a workspace below the documented minimum, a wrong `ld`).  Rerun the
   corrected cases into a second CSV and say which rows it supersedes.
+
+## 4b. Debug what you cannot explain, then patch and regress
+
+- Crashes, odd backend differences and run-to-run differences are leads: follow [debugging.md](references/debugging.md)
+  (crash reporter, operation and vendor API logs, Guard Malloc, `determinism.sh`).
+- When a root cause is found, patch, rebuild incrementally, and regress the full case list on every backend with
+  `regr_compare.py` ([regression.md](references/regression.md)); explain every changed row.
+
+## 4c. Stronger evidence than a model
+
+[verification-ladder.md](references/verification-ladder.md) lists what each level proves: repaired-logic theorems,
+executable conformance of the Lean models against the compiled library, exhaustive checks of finite functions,
+small-scope exhaustive checks, and bounded model checking of the library's own lines with ESBMC
+([esbmc.md](references/esbmc.md), `verbatim.py`, `esbmc_run.sh`, `examples/esbmc-template/`).
 
 ## 5. Record
 
