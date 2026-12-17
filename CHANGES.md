@@ -1,5 +1,15 @@
 # Changes
 
+## Unreleased
+
+- `full-coverage` checked against 33 library configs of a real audit.  New config keys for C++ and multi-variant
+  libraries: `qualified_names`, `min_name_len`, `precision_prefixes`, `stem_prefixes`/`stem_suffixes`,
+  `findings_csv`, `skip_source_copies`, `defs_file`; `finding_mark` is a regex.  Names in Lean files count as touched.
+- `completeness.py`: legend/tally rows (first cell starts with a mark) are not findings; expectations
+  ("应当逐位相同", "should be bit-identical") are not bit-identical claims; the default not-covered heading also
+  accepts 未覆盖 / 没碰过 / 没读 / untouched / not read.
+- Self-tests for the new keys.
+
 ## 0.2.0 (2026-12-16)
 
 - New skill `full-coverage`: the full-coverage standard (every source file verified read through a per-file

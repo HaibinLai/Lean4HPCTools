@@ -84,6 +84,22 @@ grep -q '^| T010 | ❌ 静默 | .*<br>证据：`experiments/toylib/scale/result.
   && ok "merge writes 4-column inventory rows" || no "merge inventory rows"
 expect 0 "completeness passes after the round" python3 "$FC/completeness.py" "$cfg"
 printf 'x %s\n' "/ro""ot/build" > "$tmp/leak.txt"
+# full-coverage options for C++ libraries: qualified names, stem prefixes, findings CSV, legend rows, expectations
+X="$tmp/cxx"; mkdir -p "$X/coverage" "$X/docs" "$X/exp"
+printf 'Solver::apply\tinclude/Solver.hpp\nSolver::reset\tinclude/Solver.hpp\nBlockGmres\tinclude/LibBlockGmres.hpp\n' > "$X/coverage/public_functions.txt"
+printf 'src/LibBlockGmres_impl.hpp\t40\nsrc/other.cpp\t10\n' > "$X/coverage/source_files.txt"
+printf '# Notes\nThe Solver class: apply() ignores the scale. BlockGmres stalls (should be bit-identical across ranks).\n' > "$X/docs/notes.md"
+printf 'id,routines,evidence,lean_theorems\nX1,Solver::reset,cpu-confirmed,-\nX2,BlockGmres,withdrawn,-\n' > "$X/FINDINGS.csv"
+printf '| ID | mark | loc | desc |\n|---|---|---|---|\n| ❌ 已复现 | 1 行 | tally | - |\n| X1 | ❌ | src/other.cpp:3 | reset keeps state |\n' > "$X/INV.md"
+printf '# Coverage\n## 没碰过的公开函数\nnone\n' > "$X/COV.md"
+printf '{"root": ".", "docs": ["docs/**/*.md"], "inventory": "INV.md", "coverage_doc": "COV.md", "findings_csv": "FINDINGS.csv",\n "qualified_names": true, "stem_prefixes": ["Lib"]}\n' > "$X/coverage.json"
+out=$(python3 "$FC/cov_stats.py" "$X/coverage.json" 2>&1)
+echo "$out" | grep -q "public functions 3: touched 3, executed 0, in a finding 1" && ok "qualified names and findings CSV" || { no "qualified names and findings CSV"; echo "$out" | head -5; }
+echo "$out" | grep -qE "total +files +1 +0 +0 / +2" && ok "stem prefixes name a file" || { no "stem prefixes name a file"; echo "$out" | tail -3; }
+out=$(python3 "$FC/completeness.py" "$X/coverage.json" 2>&1)
+echo "$out" | grep -q "^PASS gaps" && echo "$out" | grep -q "^PASS bits" && echo "$out" | grep -q "1 ❌ rows, 1 without" \
+  && ok "legend rows, expectations, Chinese gap headings" || { no "legend rows, expectations, Chinese gap headings"; echo "$out"; }
+
 expect 1 "privacy scan finds a planted path" python3 "$FC/privacy.py" "$tmp/leak.txt"
 expect 0 "privacy scan of the skills tree" python3 "$FC/privacy.py" "$here/skills" "$here/README.md"
 

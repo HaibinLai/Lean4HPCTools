@@ -62,7 +62,7 @@ def main():
 
     doc = cfg.get("coverage_doc")
     docp = C.at_root(cfg, doc) if doc else None
-    heading = re.compile(r"^#+\s.*(" + cfg.get("not_covered_heading", r"尚未覆盖|[Nn]ot covered") + ")", re.M)
+    heading = re.compile(r"^#+\s.*(" + cfg.get("not_covered_heading", C.NOT_COVERED) + ")", re.M)
     if not docp or not os.path.isfile(docp):
         report("gaps", False, f"coverage document {doc or '(coverage_doc not set)'} missing")
     else:
@@ -80,8 +80,10 @@ def main():
         id_rx = re.compile(cfg.get("id_regex", r"[A-Z]{0,4}\d{1,4}"))
         rows = []
         for i, line in enumerate(C.rd(invp).split("\n"), 1):
-            if line.startswith("|") and mark in line:
+            if line.startswith("|") and re.search(mark, line):
                 m = first.match(line)
+                if m and m.group(1).startswith(C.MARKS):   # legend or tally row ("| ❌ 已复现 | 21 行 |")
+                    continue
                 rows.append((i, m.group(1) if m else "", line, bool(C.cited_paths(cfg, line, invp))))
         has_ev = {rid for _, rid, _, ok in rows if ok}
         for i, rid, line, ok in rows:

@@ -12,6 +12,7 @@ The lists directory holds the denominators and the reading evidence:
 Exit codes: 0 PASS, 1 FAIL, 2 usage, 3 input missing (nothing was checked).
 """
 import collections
+import csv
 import glob
 import json
 import os
@@ -22,7 +23,12 @@ PASS, FAIL, USAGE, UNAVAILABLE = 0, 1, 2, 3
 MARKS = ("❌", "⚠️", "✅", "📄")
 HOW = ("cited-line", "patch", "probe-call", "inventory-text", "read")
 DEPTH = ("full", "diff", "partial", "none")
+STEM_SUFFIXES = ("_def", "_decl", "_impl", "_spec", "_internal")
+NOT_COVERED = r"尚未覆盖|未覆盖|没碰过|没读|[Nn]ot covered|[Uu]ntouched|[Nn]ot read"
+DEFS_FILES = ("defs.txt", "definitions.txt", "function_defs.txt")
+CSV_SKIP = ("withdrawn", "reading-only", "rejected", "not-reproduced", "not-run")
 BIT_CLAIM = re.compile(r"逐位相同|逐位不变|bit-identical|bitwise[- ]identical|bit-for-bit", re.I)
+BIT_EXPECT = re.compile(r"(应当|应该|预期|should\s+be|would\s+be|expected\s+to\s+be)\s*$", re.I)
 BIT_SHOWN = re.compile(r"0x[0-9a-fA-F]{6,}|0x[0-9a-fA-F](?:\.[0-9a-fA-F]+)?p[+-]?\d+|\b[0-9a-f]{16,}\b|\b[01]{32,}\b|sha256|sha1|md5", re.I)
 EVID_EXT = r"(?:txt|log|csv|tsv|out|err|json|c|cc|cpp|cu|h|f|f90|F90|py|sh|jl|m|patch|diff|md|lean)"
 PATH_TOK = re.compile(r"(?<![\w/.-])((?:\.\./|\./)*[\w.+-]+(?:/[\w.+-]+)*\." + EVID_EXT + r")(?::\d[\d\-–,]*)?(?![\w])")
@@ -98,7 +104,8 @@ def load_lists(cfg):
         if f:
             src.append((f[0], int(f[1])))
     defs = collections.defaultdict(set)
-    for _, f, _ in tsv(os.path.join(L, "defs.txt"), 2):
+    dname = cfg.get("defs_file") or next((n for n in DEFS_FILES if os.path.isfile(os.path.join(L, n))), DEFS_FILES[0])
+    for _, f, _ in tsv(os.path.join(L, dname), 2):
         if f:
             defs[f[1]].add(f[0])
     return pub, src, defs
@@ -153,28 +160,50 @@ def files(cfg, pats):
 
 # ---- names --------------------------------------------------------------------------------------------------------
 class Names:
-    """Token matching of public-function names in record text, with case folding, precision families and aliases."""
-    TOK = re.compile(r"%?[A-Za-z_][A-Za-z0-9_]*")
-    PAT = re.compile(r"\b(p?)(?:\?|\[[sdczSDCZ]+\])([A-Za-z]\w+)")
+    """Token matching of public-function names in record text, with case folding, precision families, aliases,
+    C++ qualified names (`Class::method`) and a minimum length for bare names."""
+    TOK = re.compile(r"%?[A-Za-z_][A-Za-z0-9_]*(\s*\()?")
+    TOKQ = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_~][A-Za-z0-9_]*)*(\s*\()?")
 
     def __init__(self, cfg):
         self.ci = bool(cfg.get("case_insensitive"))
-        self.family = bool(cfg.get("precision_family"))
+        pre = cfg.get("precision_prefixes")
+        if pre is None and cfg.get("precision_family"):
+            pre = ["", "p"]
+        self.prefixes = sorted({self.norm(x) for x in (pre or [])}, key=len, reverse=True)
+        alt = "|".join(re.escape(x) for x in self.prefixes if x)
+        self.famrx = re.compile(r"^(" + alt + r"|)[sdcz](\w+)$", re.I if self.ci else 0) if self.prefixes else None
+        self.patrx = re.compile(r"\b(" + alt + r"|)(?:\?|\[[sdczSDCZ]+\])([A-Za-z]\w+)") if self.prefixes else None
         self.rules = [(re.compile(a), b) for a, b in cfg.get("aliases", [])]
+        self.qual = bool(cfg.get("qualified_names"))
+        self.short = int(cfg.get("min_name_len", 0))
 
     def norm(self, s):
         return s.lower() if self.ci else s
 
     def fam(self, n):
-        if not self.family:
+        if not self.famrx:
             return n
-        m = re.match(r"^(p?)[sdcz](\w+)$", n)
-        return (m.group(1) + "?" + m.group(2)) if m else n
+        m = self.famrx.match(n)
+        if not m or (m.group(1) == "" and "" not in self.prefixes):
+            return n
+        return m.group(1) + "?" + m.group(2)
 
     def tokens(self, text):
-        s = {self.norm(t) for t in self.TOK.findall(text)}
-        if self.family:
-            s = {self.fam(t) for t in s} | {self.norm(a + "?" + b) for a, b in self.PAT.findall(text)}
+        s = set()
+        for m in (self.TOKQ if self.qual else self.TOK).finditer(text):
+            t = self.norm(m.group(0).rstrip("( \t\n"))
+            parts = t.split("::")
+            s.update(parts)
+            if len(parts) > 1:
+                s.add(t)
+                s.update(parts[i] + "::" + parts[i + 1] for i in range(len(parts) - 1))
+                s.add("::" + parts[-1])
+            if m.group(1):
+                s.add(parts[-1] + "(")
+        if self.famrx:
+            s |= {self.fam(t) for t in s}
+            s |= {self.norm(a + "?" + b) for a, b in self.patrx.findall(text)}
         return s
 
     def keys(self, n):
@@ -187,7 +216,20 @@ class Names:
         return [self.fam(self.norm(k)) for k in ks]
 
     def hit(self, n, toks):
-        return any(k in toks for k in self.keys(n))
+        for k in self.keys(n):
+            if "::" in k:
+                if k in toks:
+                    return True
+                c, m = k.rsplit("::", 1)
+                if len(m) >= 4 and m in toks and c.split("::")[-1] in toks:
+                    return True
+            elif k in toks and (len(k) > self.short or "::" + k in toks or k + "(" in toks):
+                return True
+        return False
+
+    def hits(self, names, units):
+        """Names hit in any of the token sets in units (a qualified name needs class and method in one unit)."""
+        return {n for n in names if any(self.hit(n, u) for u in units)}
 
 
 # ---- the numbers --------------------------------------------------------------------------------------------------
@@ -197,23 +239,40 @@ def compute(cfg, use_backfill=True):
     docs_f, code_f, lean_f = (files(cfg, cfg.get(k, [])) for k in ("docs", "code", "lean"))
     srcbase = {os.path.basename(p) for p, _ in src}
     # copies of library sources kept with the records (patched files) are records, not calls
-    code_f = [f for f in code_f if os.path.basename(f).replace(".orig", "") not in srcbase]
-    doc_text = "".join(rd(f) for f in docs_f)
-    code_text = "".join(rd(f) for f in code_f)
-    mark = cfg.get("finding_mark", "❌")
-    bad = "\n".join(l for f in docs_f if f.endswith((".md", ".csv")) for l in rd(f).split("\n") if mark in l)
-    bad_lean = "\n".join(l for l in bad.split("\n") if re.search(r"lean", l, re.I))
-    Td, Te, Tb = N.tokens(doc_text + code_text), N.tokens(code_text), N.tokens(bad)
-    Tbl, Tl = N.tokens(bad_lean), N.tokens("".join(rd(f) for f in lean_f))
+    if cfg.get("skip_source_copies", True):
+        code_f = [f for f in code_f if os.path.basename(f).replace(".orig", "") not in srcbase]
+    docs_t = [rd(f) for f in docs_f]
+    code_t = [rd(f) for f in code_f]
+    lean_t = [rd(f) for f in lean_f]
+    mark = re.compile(cfg.get("finding_mark", "❌"))
+    bad = [l for f, t in zip(docs_f, docs_t) if f.endswith((".md", ".csv")) for l in t.split("\n") if mark.search(l)]
+    rows_lean = []
+    if cfg.get("findings_csv") and os.path.isfile(at_root(cfg, cfg["findings_csv"])):
+        with open(at_root(cfg, cfg["findings_csv"]), errors="ignore", encoding="utf-8") as fh:
+            for r in csv.DictReader(fh):
+                u = " ".join(v or "" for v in r.values())
+                docs_t.append(u)
+                if any(x in (r.get("evidence") or "") for x in CSV_SKIP):
+                    continue
+                bad.append(u)
+                if (r.get("lean_theorems") or "").strip() not in ("", "-", "—"):
+                    rows_lean.append(u)
+    bad_lean = [l for l in bad if re.search(r"lean", l, re.I)] + rows_lean
+    doc_text = "".join(docs_t)
+    if N.qual:   # class and method must appear in the same file (records) or line (findings)
+        U = lambda ts: [N.tokens(t) for t in ts]
+    else:        # one token set per group is equivalent and much faster
+        U = lambda ts: [N.tokens("\n".join(ts))]
+    Ud, Ue, Ub, Ubl, Ul = U(docs_t), U(code_t), U(bad), U(bad_lean), U(lean_t)
     P = sorted(pub)
-    E = {n for n in P if N.hit(n, Te)}
-    F = {n for n in P if N.hit(n, Tb)}
+    E = N.hits(P, Ue)
+    F = N.hits(P, Ub)
     if "find_list" in cfg:
         F = set(cfg["find_list"]) & set(P)
-    L = {n for n in F if N.hit(n, Tbl) or N.hit(n, Tl)}
+    L = N.hits(F, Ubl + Ul)
     if "lean_find_list" in cfg:
         L = set(cfg["lean_find_list"]) & set(P)
-    T = {n for n in P if N.hit(n, Td)} | E | F
+    T = N.hits(P, Ud + Ue + Ul) | E | F   # a name in a Lean file is a record too
     srcset = {p for p, _ in src}
     BFT, BFE, BFF, problems = set(), set(), set(), []
     if use_backfill:
@@ -249,10 +308,22 @@ def compute(cfg, use_backfill=True):
     depth = load_depth(cfg)
     V = verified(depth) & srcset
     named = set()
+    spre = cfg.get("stem_prefixes")
+    if spre is not None:   # BelosBlockGmresSolMgr.hpp is named by a touched BlockGmresSolMgr
+        sprx = re.compile(r"^(" + "|".join(spre) + r")") if spre else None
+        ssuf = re.compile(r"(" + "|".join(cfg.get("stem_suffixes", STEM_SUFFIXES)) + r")+$")
+        Tl = {n.lower().split("::")[-1] for n in Tdefs}
+        Tlong = {t for t in Tl if len(t) >= 5}
     for p, _ in src:
         b = os.path.basename(p)
-        if (p in BFF or b in copies or N.norm(b) in paths or N.norm(b.split(".")[0]) in stems
-                or N.norm(b.rsplit(".", 1)[0]) in stems or any(N.fam(N.norm(x)) in TT for x in defs.get(p, ()))):
+        hit = (p in BFF or b in copies or N.norm(b) in paths or N.norm(b.split(".")[0]) in stems
+               or N.norm(b.rsplit(".", 1)[0]) in stems or any(N.fam(N.norm(x)) in TT for x in defs.get(p, ())))
+        if not hit and spre is not None:
+            stem = b.rsplit(".", 1)[0]
+            stem = sprx.sub("", stem) if sprx else stem
+            whole = ssuf.sub("", stem).lower()
+            hit = whole in Tl or bool({t.lower() for t in re.split(r"[_.\-]", stem) if t} & Tlong)
+        if hit:
             named.add(p)
     return dict(pub=pub, src=src, P=P, T=T, E=E, F=F, L=L, read=named, claimed=BFF, verified=V, depth=depth,
                 problems=problems, depthpartial={p for p, (s, _) in depth.items() if s in ("partial", "none")})
@@ -299,8 +370,8 @@ def _evidence_index(cfg):
 
 def bit_claim_problem(cfg, line, docfile=None):
     """None when the line makes no bit-identical claim or cites a file that shows hex/bits/hash."""
-    if not BIT_CLAIM.search(line):
-        return None
+    if not any(not BIT_EXPECT.search(line[max(0, m.start() - 20):m.start()]) for m in BIT_CLAIM.finditer(line)):
+        return None   # only expectations ("应当逐位相同", "should be bit-identical")
     for p in cited_paths(cfg, line, docfile):
         if os.path.isfile(p) and os.path.getsize(p) < 3e6 and BIT_SHOWN.search(rd(p)):
             return None
