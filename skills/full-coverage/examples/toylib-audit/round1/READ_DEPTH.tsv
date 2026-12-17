@@ -1,0 +1,3 @@
+src/solve_s.c	diff	diff -u against src/solve.c: 6 hunks, float types and FLT_EPSILON only
+src/util/scale.c	full	sed -n 1,30p
+src/util/free.c	full	sed -n 1,10p

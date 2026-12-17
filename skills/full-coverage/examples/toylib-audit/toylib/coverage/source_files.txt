@@ -1,0 +1,5 @@
+src/solve.c	120
+src/solve_s.c	118
+src/norm.c	40
+src/util/scale.c	30
+src/util/free.c	10

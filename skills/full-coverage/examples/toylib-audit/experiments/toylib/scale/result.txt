@@ -1,0 +1,2 @@
+x = 1 nan 2
+(BLAS dscal with alpha = 0 gives 0 0 0 in the reference implementation)

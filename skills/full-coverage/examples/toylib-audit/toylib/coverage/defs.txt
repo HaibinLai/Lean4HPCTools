@@ -1,0 +1,5 @@
+toy_solve	src/solve.c
+toy_solve_s	src/solve_s.c
+toy_norm	src/norm.c
+toy_scale	src/util/scale.c
+toy_free	src/util/free.c

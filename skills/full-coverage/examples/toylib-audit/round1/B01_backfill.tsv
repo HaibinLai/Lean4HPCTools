@@ -1,0 +1,5 @@
+file	src/solve_s.c	read	COVERAGE.md reading record
+file	src/util/scale.c	read	COVERAGE.md reading record
+file	src/util/free.c	read	COVERAGE.md reading record
+func	toy_scale	probe-call	experiments/toylib/scale/probe.c:7
+func	toy_free	cited-line	round 1 B01_coverage.md (src/util/free.c:4)

@@ -1,0 +1,4 @@
+# path	full|diff|partial|none	what was displayed (later rows win)
+src/solve.c	full	sed -n 1,120p
+src/norm.c	full	sed -n 1,40p
+src/util/scale.c	partial	grep -n alpha only

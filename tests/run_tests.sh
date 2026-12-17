@@ -1,6 +1,7 @@
 #!/bin/bash
 # Self-test of the skills: the Lean template builds and audits clean, every mutation is detected, a planted sorry /
-# native_decide / axiom is caught, the findings tool validates, the case runner records rows and crashes.
+# native_decide / axiom is caught, the findings tool validates, the case runner records rows and crashes, and the
+# full-coverage tools take the toy audit from 4/7 to 7/7 criteria and catch planted fragment problems.
 # Needs lake (or LAKE=...) and python3.  Exit 0 when every check passes.
 set -u
 here=$(cd "$(dirname "$0")/.." && pwd); S="$here/skills/kernel-audit/scripts"; T="$here/skills/kernel-audit/examples/lean-template"
@@ -51,6 +52,40 @@ chmod +x "$tmp/probe"; printf 'good\n# comment\ncrash\n' > "$tmp/cases.txt"
 "$S/run_cases.sh" "$tmp/probe" "$tmp/cases.txt" "$tmp/out" >/dev/null
 grep -q '^0,r00,good,OK$' "$tmp/out.csv" && grep -q '^139,MISSING,crash$' "$tmp/out.csv" && grep -q LIST_DONE "$tmp/out.csv" \
   && ok "run_cases records rows and crashes" || { no "run_cases"; cat "$tmp/out.csv"; }
+
+# full-coverage: stats, batches, fragment check, merge, completeness on the toy audit (in a copy)
+FC="$here/skills/full-coverage/scripts"; cp -R "$here/skills/full-coverage/examples/toylib-audit" "$tmp/toy"
+cfg="$tmp/toy/toylib/coverage.json"
+python3 "$FC/cov_stats.py" "$cfg" | grep -q 'public functions 4: touched 3, executed 2, in a finding 1, lean 0' \
+  && python3 "$FC/cov_stats.py" "$cfg" | grep -Eq 'total +files +3 +1 +2 / +5' \
+  && python3 "$FC/cov_stats.py" "$cfg" --no-backfill | grep -Eq 'total +files +3 +0 +2 / +5' \
+  && ok "cov_stats numbers (named / claimed / verified)" || no "cov_stats numbers"
+expect 0 "batches" python3 "$FC/batches.py" "$cfg" --out "$tmp/batches" --budget 100 --ids T:20:10
+[ "$(ls "$tmp/batches" | wc -l | tr -d ' ')" = 2 ] && grep -q 'src/util/free.c' "$tmp/batches/B02.txt" \
+  && ok "batches split by budget and module" || no "batches split"
+expect 1 "completeness fails before the round" python3 "$FC/completeness.py" "$cfg"
+expect 0 "fragments check" python3 "$FC/fragments.py" check "$cfg" "$tmp/toy/round1" --ids T010-T019
+# a broken copy of the round: wrong line count, read claim on a partial file, ID outside the block, ❌ without
+# evidence, a bit-identical claim without hex, a private path (built here so this file does not contain one)
+cp -R "$tmp/toy/round1" "$tmp/bad"
+sed -i.b 's/ — 30 — / — 40 — /' "$tmp/bad/B01_coverage.md"
+sed -i.b 's/^src\/util\/free.c	full/src\/util\/free.c	partial/' "$tmp/bad/READ_DEPTH.tsv"
+printf '| T031 | ❌ | `src/solve.c:5` | no evidence cited | probe not kept |\n' >> "$tmp/bad/B01_findings.md"
+printf '| T011 | ⚠️ | `src/norm.c:3` | bit-identical to the old version | `experiments/toylib/scale/result.txt` |\n' >> "$tmp/bad/B01_findings.md"
+printf 'notes copied from %s\n' "/Us""ers/someone/lib/src" >> "$tmp/bad/B01_coverage.md"
+rm -f "$tmp/bad"/*.b
+out=$(python3 "$FC/fragments.py" check "$cfg" "$tmp/bad" --ids T010-T019); rc=$?
+miss=""; for want in "has 30 lines" "claimed read but READ_DEPTH says partial" "outside the assigned blocks" \
+  "cites no existing evidence file" "bit-identical" "privacy:"; do echo "$out" | grep -q "$want" || miss="$miss [$want]"; done
+[ "$rc" -eq 1 ] && [ -z "$miss" ] && ok "fragments check catches six planted problems" || { no "fragments check:$miss"; echo "$out"; }
+expect 1 "merge refuses a failing round" python3 "$FC/fragments.py" merge "$cfg" "$tmp/bad" --label bad
+expect 0 "fragments merge" python3 "$FC/fragments.py" merge "$cfg" "$tmp/toy/round1" --label "round 1"
+grep -q '^| T010 | ❌ 静默 | .*<br>证据：`experiments/toylib/scale/result.txt` |$' "$tmp/toy/round1/merged_inventory_rows.md" \
+  && ok "merge writes 4-column inventory rows" || no "merge inventory rows"
+expect 0 "completeness passes after the round" python3 "$FC/completeness.py" "$cfg"
+printf 'x %s\n' "/ro""ot/build" > "$tmp/leak.txt"
+expect 1 "privacy scan finds a planted path" python3 "$FC/privacy.py" "$tmp/leak.txt"
+expect 0 "privacy scan of the skills tree" python3 "$FC/privacy.py" "$here/skills" "$here/README.md"
 
 echo; [ "$fails" -eq 0 ] && echo "PASS all self-tests" || echo "FAIL $fails self-tests"
 [ "$fails" -eq 0 ]

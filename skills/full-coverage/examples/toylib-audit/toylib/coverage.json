@@ -1,0 +1,13 @@
+{
+  "label": "toylib",
+  "root": "..",
+  "lists": "coverage",
+  "docs": ["toylib/**/*.md", "experiments/toylib/**/*"],
+  "code": ["experiments/toylib/**/*.c", "experiments/toylib/**/*.sh"],
+  "lean": ["lean/Toylib/**/*.lean"],
+  "inventory": "toylib/INVENTORY.md",
+  "coverage_doc": "toylib/COVERAGE.md",
+  "evidence_dirs": ["experiments/toylib"],
+  "module_depth": 2,
+  "id_regex": "T\\d{3}"
+}

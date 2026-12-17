@@ -31,6 +31,8 @@ All scripts print `PASS`/`FAIL`/`READY`/`UNAVAILABLE` lines and exit 0 / 1 / 2 (
   FINDINGS.csv --docs ... --probes ...` lists public functions never named and source files never read.
 - Work in rounds of one code family (e.g. "batched BLAS", "two-stage eigensolver back transformation", "Fortran
   wrappers").  Read whole files: the defect is often in a caller or a sibling copy.
+- To scan a whole library to a completeness standard (every file verified read, every public function touched), use
+  the [full-coverage skill](../full-coverage/SKILL.md) for planning, agent briefs, merging and the final check.
 - Use [mechanisms.md](references/mechanisms.md) as the reading checklist; each mechanism lists what to grep for.
 - To read many files, delegate: one agent per family, each told the files, the checklist, the register to
   deduplicate against, and to report `file:line`, the public routine, the mechanism with quoted code, a concrete

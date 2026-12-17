@@ -1,0 +1,4 @@
+toy_solve	toy.h
+toy_norm	toy.h
+toy_scale	toy_util.h
+toy_free	toy_util.h

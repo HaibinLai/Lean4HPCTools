@@ -1,0 +1,3 @@
+# kind	name	how	evidence
+file	src/norm.c	cited-line	toylib/INVENTORY.md T001
+func	toy_norm	probe-call	experiments/toylib/norm/probe.c:9

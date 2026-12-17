@@ -1,0 +1,3 @@
+- `src/solve_s.c` — 118 — single-precision copy of the iteration — 无问题（same test as T002）
+- `src/util/scale.c` — 30 — scales a vector; alpha = 0 returns before touching x — 见 T010
+- `src/util/free.c` — 10 — frees the handle; checks for NULL first — 无问题
