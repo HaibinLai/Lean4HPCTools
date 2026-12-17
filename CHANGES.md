@@ -8,7 +8,9 @@
 - `completeness.py`: legend/tally rows (first cell starts with a mark) are not findings; expectations
   ("应当逐位相同", "should be bit-identical") are not bit-identical claims; the default not-covered heading also
   accepts 未覆盖 / 没碰过 / 没读 / untouched / not read.
-- Self-tests for the new keys.
+- `bits` criterion: a bare hex string needs at least one letter a-f, so a 16+ digit decimal integer no longer counts
+  as hex evidence; a decimal printed to 17 significant digits now does.
+- Self-tests for the new keys and the bits rule.
 
 ## 0.2.0 (2026-12-16)
 

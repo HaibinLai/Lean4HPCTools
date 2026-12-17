@@ -21,8 +21,9 @@ Three deliverables per library, each checkable from text in the repository.
 - ❌ (reproduced) needs an output file from a probe run, cited in the row.  A reading-only defect is ⚠️ with
   "not checked" / "cause not traced" and the probe that would confirm it.  ✅ means read and no problem seen; 📄
   means the behaviour matches the documentation.
-- "Bit-identical" (逐位相同) only when the cited output shows bits, hex (`%a`, `0x…`) or a hash.  Otherwise say
-  "same to N printed digits".
+- "Bit-identical" (逐位相同) only when the cited output shows bits, hex (`%a`, `0x…`), a hash, or decimals printed
+  to 17 significant digits (`%.17g`, `%.16e`).  A long decimal integer is not hex.  Otherwise say "same to N printed
+  digits".
 - A backfill row (`coverage/backfill.tsv`) records what a record proves by name:
   | how | evidence | effect |
   |---|---|---|

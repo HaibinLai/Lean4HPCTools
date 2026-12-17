@@ -29,7 +29,21 @@ DEFS_FILES = ("defs.txt", "definitions.txt", "function_defs.txt")
 CSV_SKIP = ("withdrawn", "reading-only", "rejected", "not-reproduced", "not-run")
 BIT_CLAIM = re.compile(r"逐位相同|逐位不变|bit-identical|bitwise[- ]identical|bit-for-bit", re.I)
 BIT_EXPECT = re.compile(r"(应当|应该|预期|should\s+be|would\s+be|expected\s+to\s+be)\s*$", re.I)
-BIT_SHOWN = re.compile(r"0x[0-9a-fA-F]{6,}|0x[0-9a-fA-F](?:\.[0-9a-fA-F]+)?p[+-]?\d+|\b[0-9a-f]{16,}\b|\b[01]{32,}\b|sha256|sha1|md5", re.I)
+# What shows every bit of a double: 0x hex or a hex-float, a hex digest (at least one letter a-f, so a long decimal
+# integer is not taken for hex), a 32+ digit 0/1 string, a hash name, or a decimal printed to 17 significant digits
+# (%.17g / %.16e round-trip a double exactly).
+BIT_SHOWN = re.compile(r"0x[0-9a-fA-F]{6,}|0x[0-9a-fA-F](?:\.[0-9a-fA-F]+)?p[+-]?\d+|\b(?![0-9]+\b)[0-9a-f]{16,}\b"
+                       r"|\b[01]{32,}\b|sha256|sha1|md5", re.I)
+DEC17 = re.compile(r"(?<![\w.])[-+]?(\d+)\.(\d+)(?:[eE][-+]?\d+)?(?![\w.])")
+
+
+def shows_bits(text):
+    if BIT_SHOWN.search(text):
+        return True
+    for m in DEC17.finditer(text):
+        if len((m.group(1) + m.group(2)).lstrip("0")) >= 17:
+            return True
+    return False
 EVID_EXT = r"(?:txt|log|csv|tsv|out|err|json|c|cc|cpp|cu|h|f|f90|F90|py|sh|jl|m|patch|diff|md|lean)"
 PATH_TOK = re.compile(r"(?<![\w/.-])((?:\.\./|\./)*[\w.+-]+(?:/[\w.+-]+)*\." + EVID_EXT + r")(?::\d[\d\-–,]*)?(?![\w])")
 LINK = re.compile(r"\]\(([^)\s]+)\)")
@@ -373,7 +387,7 @@ def bit_claim_problem(cfg, line, docfile=None):
     if not any(not BIT_EXPECT.search(line[max(0, m.start() - 20):m.start()]) for m in BIT_CLAIM.finditer(line)):
         return None   # only expectations ("应当逐位相同", "should be bit-identical")
     for p in cited_paths(cfg, line, docfile):
-        if os.path.isfile(p) and os.path.getsize(p) < 3e6 and BIT_SHOWN.search(rd(p)):
+        if os.path.isfile(p) and os.path.getsize(p) < 3e6 and shows_bits(rd(p)):
             return None
     return "claims bit-identical results but cites no existing file that shows hex, bits or a hash"
 

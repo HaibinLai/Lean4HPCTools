@@ -99,6 +99,18 @@ echo "$out" | grep -qE "total +files +1 +0 +0 / +2" && ok "stem prefixes name a 
 out=$(python3 "$FC/completeness.py" "$X/coverage.json" 2>&1)
 echo "$out" | grep -q "^PASS gaps" && echo "$out" | grep -q "^PASS bits" && echo "$out" | grep -q "1 ❌ rows, 1 without" \
   && ok "legend rows, expectations, Chinese gap headings" || { no "legend rows, expectations, Chinese gap headings"; echo "$out"; }
+# the bits rule: a long decimal integer is not hex; 17 significant digits or a hex digest is
+printf 'iters 1234567890123456789\n' > "$X/exp/int.txt"
+printf 'x = 0.10000000000000001\n' > "$X/exp/d17.txt"
+printf 'sha 3f2a9c0d1e4b5a6c7d8e9f01\n' > "$X/exp/hash.txt"
+printf '| X1 | ❌ | src/other.cpp:3 | bit-identical | `exp/int.txt` |\n' >> "$X/INV.md"
+out=$(python3 "$FC/completeness.py" "$X/coverage.json" 2>&1)
+echo "$out" | grep -q "^FAIL bits" || { no "a 19-digit integer passed as hex"; echo "$out"; }
+sed -i.b 's|`exp/int.txt`|`exp/d17.txt`|' "$X/INV.md"; out1=$(python3 "$FC/completeness.py" "$X/coverage.json" 2>&1)
+sed -i.b 's|`exp/d17.txt`|`exp/hash.txt`|' "$X/INV.md"; out2=$(python3 "$FC/completeness.py" "$X/coverage.json" 2>&1)
+rm -f "$X"/*.b
+echo "$out" | grep -q "^FAIL bits" && echo "$out1" | grep -q "^PASS bits" && echo "$out2" | grep -q "^PASS bits" \
+  && ok "bits: integers are not hex; 17 digits and digests are" || { no "bits rule"; echo "$out1"; echo "$out2"; }
 
 expect 1 "privacy scan finds a planted path" python3 "$FC/privacy.py" "$tmp/leak.txt"
 expect 0 "privacy scan of the skills tree" python3 "$FC/privacy.py" "$here/skills" "$here/README.md"
